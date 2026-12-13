@@ -18,10 +18,17 @@
     "alt_questions": [
       "¿Cuándo son las inscripciones?",
       "¿Cómo me inscribo?",
-      "inscripciones abiertas"
+      "inscripciones abiertas",
+      "inscripciones 2027",
+      "¿Cómo me puedo anotar en un profesorado?",
+      "quiero anotarme para estudiar",
+      "¿Cómo me anoto en el IPESFA?",
+      "ingreso al profesorado",
+      "ciclo introductorio"
     ],
-    "answer": "Las preinscripciones a los profesorados se publican a mitad de año y a fin de año — hay que estar atento a esos períodos, cuando se habilitan los formularios correspondientes. Para consultas, escribí a ciclointroductorio@ipesfa-ushuaia.edu.ar.",
-    "tags": ["inscripciones", "ciclo introductorio"]
+    "answer": "Ya están abiertas las inscripciones al Ciclo Introductorio 2027 (obligatorio para ingresar; comienza entre febrero y marzo). La inscripción es online, en 3 pasos: elegís tu profesorado, completás el formulario y te llega la confirmación por correo electrónico. Profesorados por turno: Mañana (8:00 a 12:30): Educación Inicial, Geografía y Educación Especial. Tarde (13:30 a 18:00): Matemática, Historia y Lengua y Literatura. Vespertino (18:00 a 22:30): Biología, Inglés y Educación Primaria. Los formularios están acá: https://ipesfa-ushuaia.edu.ar/inscripciones-2027/ (en esa misma página está también la inscripción a la Certificación Docente). Para consultas, escribí a ciclointroductorio@ipesfa-ushuaia.edu.ar.",
+    "tags": ["inscripciones", "ciclo introductorio", "ingreso"],
+    "exclude_keywords": ["taller", "talleres", "curso", "cursos", "capacitación", "jornadas", "cátedra", "seminario", "mesa", "mesas", "examen", "exámenes", "postítulo", "especialización"]
   },
   {
     "id": "secretaria-contacto",

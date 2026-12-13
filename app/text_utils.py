@@ -39,6 +39,10 @@ def stem(token: str) -> str:
 # contenido por igual.
 SYNONYM_EXPANSIONS: dict[str, list[str]] = {
     "talle": ["capac", "curso"],  # taller/talleres -> Capacitación/Cursos
+    # anotar/anotarme/anoto -> inscripción/inscribirme: la gente dice "¿cómo
+    # me anoto?", pero las páginas dicen "Inscripciones"/"Inscribirme".
+    "anota": ["inscr"],
+    "anoto": ["inscr"],
 }
 
 

@@ -30,6 +30,14 @@ def _faq_tokens(faq: dict) -> set[str]:
     return tokenize(text)
 
 
+def _exclude_tokens(faq: dict) -> set[str]:
+    """Palabras que, si aparecen en la pregunta, descartan esta FAQ (campo
+    opcional `exclude_keywords` en faqs.json). Ej.: la FAQ de inscripción a
+    profesorados matchea "anoto", pero "¿cómo me anoto al taller X?" no es
+    sobre profesorados: con "taller" en la pregunta, mejor que responda RAG."""
+    return tokenize(" ".join(faq.get("exclude_keywords", [])))
+
+
 def _reload_if_stale() -> None:
     if not os.path.exists(Config.FAQ_INDEX_PATH) or not os.path.exists(Config.FAQ_IDS_PATH):
         _cache.update(mtime=None, vectors=None, ids=None, faqs_by_id=None)
@@ -49,6 +57,7 @@ def _reload_if_stale() -> None:
 
     faqs_by_id = _load_faqs_by_id()
     faq_tokens_by_id = {faq_id: _faq_tokens(faq) for faq_id, faq in faqs_by_id.items()}
+    exclude_tokens_by_id = {faq_id: _exclude_tokens(faq) for faq_id, faq in faqs_by_id.items()}
 
     doc_freq: dict[str, int] = {}
     for tokens in faq_tokens_by_id.values():
@@ -61,6 +70,7 @@ def _reload_if_stale() -> None:
         ids=ids,
         faqs_by_id=faqs_by_id,
         faq_tokens_by_id=faq_tokens_by_id,
+        exclude_tokens_by_id=exclude_tokens_by_id,
         doc_freq=doc_freq,
     )
 
@@ -93,7 +103,11 @@ def match_faq(query_vec: np.ndarray, query_text: str = "") -> dict | None:
     doc_freq = _cache["doc_freq"]
     eligible = np.zeros(len(ids), dtype=bool)
 
+    exclude_tokens_by_id = _cache["exclude_tokens_by_id"]
+
     for i, faq_id in enumerate(ids):
+        if query_tokens & exclude_tokens_by_id.get(faq_id, set()):
+            continue
         matched = fuzzy_matched_tokens(query_tokens, faq_tokens_by_id.get(faq_id, set()))
         if not matched:
             continue

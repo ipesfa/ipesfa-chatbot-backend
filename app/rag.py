@@ -2,7 +2,9 @@
 
 import json
 import os
+import re
 from datetime import date
+from urllib.parse import urlparse
 
 import numpy as np
 
@@ -30,6 +32,32 @@ _TITLE_BOOST_MAX_TOKENS = 3
 _IDF_FULL_WEIGHT_DOC_FREQ = 3
 _IDF_MIN_WEIGHT = 0.35
 
+# Penalización para chunks de páginas/posts atados a un año ya pasado (año en
+# el título o en el slug de la URL, ej. "PREINSCRIPCIÓN 2024", /jornadas2021/,
+# /inscripcion-2025/). Esas páginas siguen publicadas en WP y, para preguntas
+# como "inscripciones", le ganaban por parecido semántico a la página vigente
+# (/inscripciones-2027/, cuyo título es solo "INSCRIPCIONES"). Se mira el año
+# MÁS ALTO que aparezca. Solo el último segmento de la URL: los posts tienen
+# la fecha de publicación en el path (/2026/09/...), y eso no dice nada de si
+# el contenido está vencido (si no, en enero se penalizarían todas las
+# novedades de fin del año anterior).
+_PAST_YEAR_PENALTY = 0.2
+_YEAR_RE = re.compile(r"(?<!\d)(20\d\d)(?!\d)")
+
+
+def _latest_year(meta_row: dict) -> int | None:
+    text = f"{meta_row.get('title', '')} {_slug_words(meta_row.get('url', ''))}"
+    years = [int(y) for y in _YEAR_RE.findall(text)]
+    return max(years) if years else None
+
+
+def _slug_words(url: str) -> str:
+    """Último segmento del path de la URL, con guiones como espacios: la página
+    vigente se titula solo "INSCRIPCIONES", pero su slug es inscripciones-2027;
+    sumándolo al boost, "inscripciones 2027" la encuentra."""
+    segments = [s for s in urlparse(url).path.split("/") if s]
+    return segments[-1].replace("-", " ") if segments else ""
+
 
 def _reload_if_stale() -> None:
     if not os.path.exists(Config.CONTENT_INDEX_PATH) or not os.path.exists(Config.CONTENT_META_PATH):
@@ -54,8 +82,12 @@ def _reload_if_stale() -> None:
     # Capacitación/Cursos — sin esto, esas preguntas genéricas de sección no
     # encuentran nada porque no hay ninguna palabra en común con el título.
     title_tokens_per_row = [
-        tokenize_with_synonyms(f"{m['title']} {m.get('categories', '')}") for m in meta
+        tokenize_with_synonyms(
+            f"{m['title']} {m.get('categories', '')} {_slug_words(m.get('url', ''))}"
+        )
+        for m in meta
     ]
+    latest_year_per_row = [_latest_year(m) for m in meta]
     title_doc_freq: dict[str, int] = {}
     for tokens in title_tokens_per_row:
         for token in tokens:
@@ -67,6 +99,7 @@ def _reload_if_stale() -> None:
         meta=meta,
         title_doc_freq=title_doc_freq,
         title_tokens_per_row=title_tokens_per_row,
+        latest_year_per_row=latest_year_per_row,
     )
 
 
@@ -94,6 +127,11 @@ def retrieve_context(query_vec: np.ndarray, k: int, query_text: str = "") -> lis
                 continue
             weight = sum(_token_weight(t, title_doc_freq) for t in matched)
             scores[i] += _TITLE_BOOST_PER_TOKEN * min(weight, _TITLE_BOOST_MAX_TOKENS)
+
+    current_year = date.today().year
+    for i, year in enumerate(_cache["latest_year_per_row"]):
+        if year is not None and year < current_year:
+            scores[i] -= _PAST_YEAR_PENALTY
 
     top_idx = np.argsort(-scores)[:k]
     return [
