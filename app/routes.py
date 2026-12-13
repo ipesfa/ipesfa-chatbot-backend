@@ -1,5 +1,6 @@
 from flask import Blueprint, current_app, jsonify, request
 
+from . import answer_cache
 from .config import Config
 from .embeddings import embed_query
 from .faq_matcher import match_faq
@@ -26,6 +27,14 @@ def chat():
         current_app.logger.info("faq match id=%s score=%.3f", faq_hit["id"], faq_hit["score"])
         return jsonify(reply=faq_hit["answer"], source="faq")
 
+    # Respuestas de Gemini ya dadas hoy a la misma pregunta (ver
+    # answer_cache.py): al instante y sin gastar cupo de Gemini. Va después
+    # del match de FAQ, que ya es instantáneo y se lee siempre fresco.
+    cached = answer_cache.get(message)
+    if cached is not None:
+        current_app.logger.info("cache hit source=%s", cached["source"])
+        return jsonify(**cached)
+
     chunks = retrieve_context(query_vec, k=Config.RAG_TOP_K, query_text=message)
     # Si hay una FAQ fallback_only disponible (ej. "Capacitación" — navegación
     # genérica porque la página real está vacía en la API de WP), le pedimos a
@@ -39,8 +48,13 @@ def chat():
         reply = call_gemini(prompt)
         if faq_hit and reply.strip() == NO_CONTEXT_SENTINEL:
             current_app.logger.info("faq fallback_only id=%s (gemini sin contexto)", faq_hit["id"])
-            return jsonify(reply=faq_hit["answer"], source="faq")
-        return jsonify(reply=reply, source="rag")
+            response = {"reply": faq_hit["answer"], "source": "faq"}
+        else:
+            response = {"reply": reply, "source": "rag"}
+        # Solo se guardan respuestas reales: los fallbacks por cuota/error de
+        # abajo no, para no repetir "no puedo responder" cuando Gemini vuelva.
+        answer_cache.put(message, response)
+        return jsonify(**response)
     except QuotaExceededError:
         current_app.logger.warning("gemini quota exceeded, using fallback")
         return jsonify(

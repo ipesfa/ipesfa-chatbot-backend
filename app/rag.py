@@ -183,7 +183,10 @@ def build_prompt(message: str, chunks: list[dict], has_fallback: bool = False) -
 Educación Superior «Florentino Ameghino», Ushuaia). Respondé SIEMPRE en español \
 argentino (rioplatense): usá "vos" en vez de "tú" (ej. "podés", "tenés", "escribí"), \
 nunca uses conjugaciones de "tú" ni vocabulario de España. Respondé de forma \
-breve y clara, usando ÚNICAMENTE la información del CONTEXTO de abajo.
+breve y clara, usando ÚNICAMENTE la información del CONTEXTO de abajo. \
+Escribí en texto plano: el chat no muestra formato, así que no uses Markdown \
+(nada de asteriscos para negrita, numerales para títulos ni [texto](link)); \
+si necesitás una lista, empezá cada ítem con "• ".
 
 Hoy es {date.today().isoformat()}. Si el contexto incluye fechas, usalas para juzgar \
 si algo (un taller, una convocatoria, una inscripción) sigue vigente o ya pasó, y \
